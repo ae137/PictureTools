@@ -14,3 +14,10 @@ information.
 
     yields new file names that combine the time stamp in the exif information with the old file name, for 
     example `20190621_154221_IMG_4600.JPG`
+
+
+## Checking and formatting code
+```bash
+ruff check --fix .
+ruff format .
+```

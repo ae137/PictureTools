@@ -1,16 +1,15 @@
-import re
 import datetime
-import exif
+import re
 import shutil
-from typing import Optional
 from pathlib import Path
+from typing import Optional
+
+import exif
 
 # from PIL import Image, ExifTags
 
 
-def generate_new_file_name(
-    exif_datetime: str, file_name: str, keep_orig_name: bool, time_difference: int
-) -> str:
+def generate_new_file_name(exif_datetime: str, file_name: str, keep_orig_name: bool, time_difference: int) -> str:
     """Generate new file name using EXIF date-time information.
 
     Parameters
@@ -64,17 +63,13 @@ def get_exif_creation_date(img_path: Path) -> Optional[str]:
                 return image.datetime_original
 
             else:
-                print(
-                    f"INFO: File {img_path} does not seem to contain Exif information. It will be copied."
-                )
+                print(f"INFO: File {img_path} does not seem to contain Exif information. It will be copied.")
                 return None
 
-        except:  # AssertionError:
-            print(
-                f"INFO: File {img_path} does not seem to contain Exif information. It will be copied."
-            )
+        except AssertionError:
+            print(f"INFO: File {img_path} does not seem to contain Exif information. It will be copied.")
             return None
-        
+
 
 def reformat_signal_filename(filename: str):
     """
@@ -101,7 +96,7 @@ def reformat_signal_filename(filename: str):
     '20251229_082544.jpg'
     """
     # Regular expression to match the Signal filename pattern
-    pattern = r'signal-(\d{4})-(\d{2})-(\d{2})-(\d{2})-(\d{2})-(\d{2})-\d+\.(.+)'
+    pattern = r"signal-(\d{4})-(\d{2})-(\d{2})-(\d{2})-(\d{2})-(\d{2})-\d+\.(.+)"
 
     # Search for the pattern in the filename
     match = re.search(pattern, filename)
@@ -131,9 +126,7 @@ def rename_files_exif(
         keep_orig_name: Flag whether original file name should be part of the new file name
         time_difference: Time difference that should be used to correct the time stamps in hours
     """
-    assert (
-        source_folder != target_folder
-    ), "Program needs to be run with different source and target folders"
+    assert source_folder != target_folder, "Program needs to be run with different source and target folders"
 
     for path in source_folder.rglob("*"):
         if path.is_dir():
@@ -142,17 +135,13 @@ def rename_files_exif(
         exif_creation_date: Optional[str] = get_exif_creation_date(path)
 
         if exif_creation_date is not None:
-            new_file_name = generate_new_file_name(
-                exif_creation_date, path.name, keep_orig_name, time_difference
-            )
+            new_file_name = generate_new_file_name(exif_creation_date, path.name, keep_orig_name, time_difference)
         elif path.name.startswith("signal"):
             new_file_name = reformat_signal_filename(path.name)
         else:
             new_file_name = path.name
 
-        new_path: Path = Path(
-            str(path).replace(str(source_folder), str(target_folder))
-        )
+        new_path: Path = Path(str(path).replace(str(source_folder), str(target_folder)))
         new_path = new_path.parent / new_file_name
 
         if not new_path.parent.exists():
@@ -165,9 +154,7 @@ def rename_files_exif(
             for counter in range(1, 20):
                 new_path_candidate = new_path.parent / (new_path.stem + "." + str(counter) + new_path.suffix)
                 if new_path_candidate.exists():
-                    print(
-                        f"File with path {new_path_candidate} already exists."
-                    )
+                    print(f"File with path {new_path_candidate} already exists.")
                 else:
                     new_path = new_path_candidate
                     break

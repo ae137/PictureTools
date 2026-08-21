@@ -1,7 +1,9 @@
 from pathlib import Path
+
 import tyro
 
 import picture_tools as pt
+
 
 def main(
     source_folder: Path,
@@ -29,6 +31,6 @@ def main(
         time_difference,
     )
 
+
 if __name__ == "__main__":
     tyro.cli(main)
-
