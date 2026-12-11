@@ -60,7 +60,16 @@ def get_exif_creation_date(img_path: Path) -> Optional[str]:
             image = exif.Image(file)
 
             if image.has_exif:
-                return image.datetime_original
+                # Try different possible date tags in order of preference
+                for tag in ['datetime_original', 'datetime', 'datetime_digitized']:
+                    try:
+                        return getattr(image, tag)
+                    except AttributeError:
+                        continue
+
+                # If we get here, EXIF exists but no date tags were found
+                print(f"INFO: File {img_path} has EXIF data but no date information. It will be copied.")
+                return None
 
             else:
                 print(f"INFO: File {img_path} does not seem to contain Exif information. It will be copied.")
@@ -111,6 +120,43 @@ def reformat_signal_filename(filename: str):
 
     return reformatted_filename
 
+def reformat_whatsapp_filename(filename: str) -> Optional[str]:
+    """
+    Reformat a WhatsApp filename into a standardized format by extracting the date.
+
+    Parameters
+    ----------
+    filename
+        The original filename, e.g., 'IMG-20260308-WA0065.jpg'.
+
+    Returns
+    -------
+    The reformatted filename with extracted date, e.g., '20260308_000000.jpg',
+    or None if the filename doesn't match the expected pattern.
+
+    Examples
+    --------
+    >>> filename = "IMG-20260308-WA0065.jpg"
+    >>> reformat_whatsapp_filename(filename)
+    '20260308_000000.jpg'
+    """
+    # Regular expression to match WhatsApp filename patterns
+    # Common patterns: IMG-YYYYMMDD-WAXXXX[.jpg|.png|...]
+    pattern = r"IMG-(\d{8})-WA\d+\.(.+)"
+
+    match = re.search(pattern, filename)
+    if not match:
+        return None
+
+    date_str, suffix = match.groups()
+    year = date_str[:4]
+    month = date_str[4:6]
+    day = date_str[6:8]
+
+    # WhatsApp images typically don't have time in filename, so use 000000
+    reformatted_filename = f"{year}{month}{day}_000000.{suffix}"
+    return reformatted_filename
+
 
 def rename_files_exif(
     source_folder: Path,
@@ -138,6 +184,18 @@ def rename_files_exif(
             new_file_name = generate_new_file_name(exif_creation_date, path.name, keep_orig_name, time_difference)
         elif path.name.startswith("signal"):
             new_file_name = reformat_signal_filename(path.name)
+        elif path.name.startswith("IMG-") and "WA" in path.name:
+            whatsapp_name = reformat_whatsapp_filename(path.name)
+            if whatsapp_name is not None:
+                # For WhatsApp files, we need to handle keep_orig_name similar to EXIF files
+                if keep_orig_name:
+                    # Extract the timestamp part (first 15 chars: YYYYMMDD_HHMMSS) and append original name
+                    timestamp_part = whatsapp_name[:15]
+                    new_file_name = f"{timestamp_part}_{path.name}"
+                else:
+                    new_file_name = whatsapp_name
+            else:
+                new_file_name = path.name
         else:
             new_file_name = path.name
 

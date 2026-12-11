@@ -7,6 +7,7 @@ from picture_tools.picture_tools import (
     generate_new_file_name,
     get_exif_creation_date,
     reformat_signal_filename,
+    reformat_whatsapp_filename,
     rename_files_exif,
 )
 
@@ -25,6 +26,14 @@ def signal_filename_inputs() -> Tuple[str, str]:
     expected_reformatted_filename = "20251229_082544.jpg"
 
     return signal_filename, expected_reformatted_filename
+
+
+@pytest.fixture
+def whatsapp_filename_inputs() -> Tuple[str, str]:
+    whatsapp_filename = "IMG-20260308-WA0065.jpg"
+    expected_reformatted_filename = "20260308_000000.jpg"
+
+    return whatsapp_filename, expected_reformatted_filename
 
 
 def test_generate_file_name_keep(filename_generation_inputs: Tuple[str, str]):
@@ -60,6 +69,40 @@ def test_reformat_signal_filename(signal_filename_inputs: Tuple[str, str]):
     signal_filename, expected_reformatted_filename = signal_filename_inputs
 
     assert expected_reformatted_filename == reformat_signal_filename(signal_filename)
+
+
+def test_reformat_whatsapp_filename(whatsapp_filename_inputs: Tuple[str, str]):
+    """Check that WhatsApp filenames are correctly reformatted."""
+
+    whatsapp_filename, expected_reformatted_filename = whatsapp_filename_inputs
+
+    assert expected_reformatted_filename == reformat_whatsapp_filename(whatsapp_filename)
+
+
+def test_reformat_whatsapp_filename_different_extensions():
+    """Check that WhatsApp filenames with different extensions are handled correctly."""
+    test_cases = [
+        ("IMG-20260308-WA0065.png", "20260308_000000.png"),
+        ("IMG-20251225-WA1234.jpeg", "20251225_000000.jpeg"),
+        ("IMG-20240101-WA999999.mp4", "20240101_000000.mp4"),
+    ]
+
+    for input_filename, expected_output in test_cases:
+        assert reformat_whatsapp_filename(input_filename) == expected_output
+
+
+def test_reformat_whatsapp_filename_invalid():
+    """Check that invalid WhatsApp filenames return None."""
+    invalid_filenames = [
+        "IMG-20260308.jpg",  # Missing WA part
+        "IMG-WA0065.jpg",     # Missing date
+        "WA0065.jpg",         # Missing IMG- prefix
+        "IMG-20260308-WA.jpg", # Missing number after WA
+        "not-a-whatsapp-file.jpg",
+    ]
+
+    for filename in invalid_filenames:
+        assert reformat_whatsapp_filename(filename) is None
 
 
 def test_get_exif_creation_date_success_simple() -> None:
@@ -117,3 +160,32 @@ def test_rename_files_exif_signal_filename(tmp_path: Path) -> None:
     rename_files_exif(source_folder, target_folder, False)
 
     assert (target_folder / "20251229_082544.jpg").exists()
+
+
+def test_rename_files_exif_whatsapp_filename(tmp_path: Path) -> None:
+    """Check that WhatsApp filenames are correctly reformatted and copied."""
+    source_folder = Path("tests")
+    target_folder = tmp_path
+
+    # Create a test WhatsApp filename in the source folder
+    whatsapp_filename = "IMG-20260308-WA0065.jpg"
+    (source_folder / whatsapp_filename).touch()
+
+    rename_files_exif(source_folder, target_folder, False)
+
+    assert (target_folder / "20260308_000000.jpg").exists()
+
+
+def test_rename_files_exif_whatsapp_filename_keep_orig(tmp_path: Path) -> None:
+    """Check that WhatsApp filenames are correctly reformatted with keep_orig_name=True."""
+    source_folder = Path("tests")
+    target_folder = tmp_path
+
+    # Create a test WhatsApp filename in the source folder
+    whatsapp_filename = "IMG-20260308-WA0065.jpg"
+    (source_folder / whatsapp_filename).touch()
+
+    rename_files_exif(source_folder, target_folder, True)
+
+    # With keep_orig_name=True, the original filename should be appended
+    assert (target_folder / "20260308_000000_IMG-20260308-WA0065.jpg").exists()
