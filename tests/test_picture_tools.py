@@ -71,6 +71,23 @@ def test_reformat_signal_filename(signal_filename_inputs: Tuple[str, str]):
     assert expected_reformatted_filename == reformat_signal_filename(signal_filename)
 
 
+def test_reformat_signal_filename_extra_suffix():
+    """Check that Signal filenames with an extra dash-separated numeric suffix are reformatted."""
+    assert reformat_signal_filename("signal-2026-05-24-21-17-49-732-6.jpg") == "20260524_211749.jpg"
+
+
+def test_reformat_signal_filename_invalid():
+    """Check that invalid Signal filenames return None instead of raising."""
+    invalid_filenames = [
+        "signal-2026-05-24.jpg",
+        "signal-2026-05-24-21-17.jpg",
+        "not-a-signal-file.jpg",
+    ]
+
+    for filename in invalid_filenames:
+        assert reformat_signal_filename(filename) is None
+
+
 def test_reformat_whatsapp_filename(whatsapp_filename_inputs: Tuple[str, str]):
     """Check that WhatsApp filenames are correctly reformatted."""
 
@@ -124,6 +141,22 @@ def test_get_exif_creation_date_fail_simple() -> None:
     result: Optional[str] = get_exif_creation_date(path)
 
     assert result is None, "Got string when Optional should be None"
+
+
+def test_get_exif_creation_date_corrupt_exif(tmp_path: Path) -> None:
+    """Check that a file with a corrupt EXIF/TIFF header returns None instead of raising."""
+    import struct
+
+    # JPEG SOI + APP1 segment with an invalid TIFF byte order (0xCCB6 instead of 'II'/'MM')
+    tiff_header = b"\xcc\xb6" + b"\x00\x2a" + b"\x00\x00\x00\x08" + b"\x00" * 20
+    app1_payload = b"Exif\x00\x00" + tiff_header
+    segment = b"\xff\xe1" + struct.pack(">H", len(app1_payload) + 2) + app1_payload
+    corrupt_file = tmp_path / "corrupt.jpg"
+    corrupt_file.write_bytes(b"\xff\xd8" + segment + b"\xff\xd9")
+
+    result: Optional[str] = get_exif_creation_date(corrupt_file)
+
+    assert result is None, "Got string when corrupt EXIF should yield None"
 
 
 def test_rename_files_exif_keep_not(tmp_path: Path) -> None:

@@ -75,12 +75,15 @@ def get_exif_creation_date(img_path: Path) -> Optional[str]:
                 print(f"INFO: File {img_path} does not seem to contain Exif information. It will be copied.")
                 return None
 
-        except AssertionError:
-            print(f"INFO: File {img_path} does not seem to contain Exif information. It will be copied.")
+        except Exception:
+            # The exif library raises various exceptions (e.g. plum.exceptions.UnpackError,
+            # ValueError) on files with corrupt or truncated EXIF data. Treat all of them
+            # as "no usable EXIF information" so the file is copied with its original name.
+            print(f"INFO: File {img_path} could not be parsed for Exif information. It will be copied.")
             return None
 
 
-def reformat_signal_filename(filename: str):
+def reformat_signal_filename(filename: str) -> Optional[str]:
     """
     Reformat a Signal filename into a standardized format.
 
@@ -91,12 +94,8 @@ def reformat_signal_filename(filename: str):
 
     Returns
     -------
-    The reformatted filename, e.g., '20251229_082544.jpg'.
-
-    Raises
-    ------
-    ValueError
-        If the filename does not match the expected pattern.
+    The reformatted filename, e.g., '20251229_082544.jpg',
+    or None if the filename doesn't match the expected pattern.
 
     Examples
     --------
@@ -104,13 +103,15 @@ def reformat_signal_filename(filename: str):
     >>> reformat_signal_filename(filename)
     '20251229_082544.jpg'
     """
-    # Regular expression to match the Signal filename pattern
-    pattern = r"signal-(\d{4})-(\d{2})-(\d{2})-(\d{2})-(\d{2})-(\d{2})-\d+\.(.+)"
+    # Regular expression to match the Signal filename pattern.
+    # The trailing part after the seconds may contain one or more dash-separated
+    # numeric segments, e.g. '-724' or '-732-6'.
+    pattern = r"^signal-(\d{4})-(\d{2})-(\d{2})-(\d{2})-(\d{2})-(\d{2})(?:-\d+)+\.(.+)$"
 
     # Search for the pattern in the filename
     match = re.search(pattern, filename)
     if not match:
-        raise ValueError("Filename does not match the expected pattern.")
+        return None
 
     # Extract the date and time components
     year, month, day, hour, minute, second, suffix = match.groups()
@@ -183,7 +184,8 @@ def rename_files_exif(
         if exif_creation_date is not None:
             new_file_name = generate_new_file_name(exif_creation_date, path.name, keep_orig_name, time_difference)
         elif path.name.startswith("signal"):
-            new_file_name = reformat_signal_filename(path.name)
+            signal_name = reformat_signal_filename(path.name)
+            new_file_name = signal_name if signal_name is not None else path.name
         elif path.name.startswith("IMG-") and "WA" in path.name:
             whatsapp_name = reformat_whatsapp_filename(path.name)
             if whatsapp_name is not None:
